@@ -1,0 +1,118 @@
+{{define "block-editor"}}
+{{template "head" .}}
+<body class="admin block-editor">
+<header class="block-topbar">
+  <div class="editor-navigation">
+    <a class="editor-home" href="/admin/content/{{.Section}}" aria-label="Back to {{.Section}}s" title="Back to {{.Section}}s">W</a>
+    <button class="button insert-button" type="button" data-open-inserter aria-controls="block-inserter" aria-expanded="false" aria-label="Add block" title="Add block" hidden>+</button>
+  </div>
+  <p class="document-label">{{if .Entry.Title}}{{.Entry.Title}}{{else}}{{.Title}}{{end}}</p>
+  <div class="editor-navigation editor-actions">
+    <button class="editor-action draft-action" type="submit" form="content-editor" name="action" value="save" data-draft hidden>Save draft</button>
+    {{if .Entry.ID}}<a class="editor-action preview-action" href="/admin/preview/{{.Entry.ID}}" title="Preview saved version">Preview</a>{{end}}
+    <button class="button" type="submit" form="content-editor" name="action" value="save" data-save>Save {{.Entry.Kind}}</button>
+    <button class="editor-action editor-setting-toggle" type="button" data-settings aria-controls="document-inspector" aria-expanded="true" aria-label="Document settings" title="Document settings" hidden><span aria-hidden="true">◧</span></button>
+  </div>
+</header>
+<main class="editor-main">
+  <h1 class="sr-only">{{.Title}}</h1>
+  {{with .Notice}}<p class="notice editor-notice" role="status">{{.}}</p>{{end}}
+  {{with .Error}}<p class="error editor-notice" role="alert">{{.}}</p>{{end}}
+  <form class="block-layout" id="content-editor" method="post" data-published="{{eq (visibleStatus .Entry) "published"}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="version" value="{{version .Entry.Updated}}">
+    <aside class="block-inserter" id="block-inserter" aria-label="Block inserter" hidden>
+      <header class="inserter-heading"><h2>Blocks</h2><button type="button" class="editor-action" data-close-inserter aria-label="Close block inserter">×</button></header>
+      <label><span class="sr-only">Search blocks</span><input type="search" class="block-search" placeholder="Search blocks"></label>
+      <div class="block-types">
+        <button type="button" data-add="paragraph"><span aria-hidden="true">¶</span>Paragraph</button>
+        <button type="button" data-add="heading"><span aria-hidden="true">H</span>Heading</button>
+        <button type="button" data-add="list"><span aria-hidden="true">☷</span>List</button>
+        <button type="button" data-add="quote"><span aria-hidden="true">❝</span>Quote</button>
+        <button type="button" data-add="image"><span class="nav-icon i-media" aria-hidden="true"></span>Image</button>
+        <button type="button" data-add="gallery"><span class="nav-icon i-grid" aria-hidden="true"></span>Gallery</button>
+      </div>
+      <p class="no-block-matches" hidden>No matching blocks</p>
+    </aside>
+    <div class="block-stage">
+      <section class="block-document" aria-label="Content">
+        <label><span class="sr-only">Title</span><input class="document-title" name="title" value="{{.Entry.Title}}" placeholder="Add title" maxlength="200" required></label>
+        <div class="source-editor">
+          <label><span class="sr-only">Body</span><textarea class="writing" name="body" rows="12" maxlength="500000" placeholder="Write your {{.Entry.Kind}}">{{.Entry.Body}}</textarea></label>
+        </div>
+        <div class="visual-editor" hidden>
+          <div class="block-list"></div>
+          <button class="block-appender" type="button" data-open-inserter aria-controls="block-inserter" aria-expanded="false" aria-label="Add a block at the end" title="Add block">+</button>
+        </div>
+      </section>
+    </div>
+    <aside class="document-inspector" id="document-inspector" aria-label="Document settings">
+      <header class="inspector-heading">
+        <h2>{{if eq .Entry.Kind "post"}}Post{{else}}Page{{end}}</h2>
+        <button type="button" class="editor-action" data-close-settings aria-label="Close document settings" hidden>×</button>
+      </header>
+      <section class="document-summary stack">
+        <div class="document-status"><span>Status</span><select name="status" aria-label="Status">
+          <option value="draft" {{if eq .Entry.Status "draft"}}selected{{end}}>Draft</option>
+          <option value="published" {{if eq (visibleStatus .Entry) "published"}}selected{{end}}>Published</option>
+          <option value="scheduled" {{if eq (visibleStatus .Entry) "scheduled"}}selected{{end}}>Scheduled</option>
+        </select></div>
+        <label>Publish date (UTC) <input type="datetime-local" name="published" value="{{datetime .Entry.Published}}"></label>
+        <label>Slug <input name="slug" value="{{.Entry.Slug}}" placeholder="Generated from title"></label>
+        {{if eq (visibleStatus .Entry) "published"}}<a href="{{.Entry.URL}}">View published {{.Entry.Kind}} ↗</a>{{end}}
+      </section>
+      <details class="inspector-section"><summary>Excerpt</summary><label><span class="sr-only">Excerpt</span><textarea name="excerpt" rows="3" maxlength="1000" placeholder="Add a short summary">{{.Entry.Excerpt}}</textarea></label></details>
+      <details class="inspector-section" {{if .Entry.Categories}}open{{end}}><summary>Categories</summary>
+        <input type="hidden" name="category_picker" value="1">
+        <div class="category-picker">
+          <div class="category-checks">
+            {{range .CategoryOptions}}<label class="check"><input type="checkbox" name="category_id" value="{{.ID}}" {{if .Selected}}checked{{end}}>{{.Label}}</label>{{else}}<p class="muted" data-category-empty>No categories yet.</p>{{end}}
+          </div>
+          {{if .CanManage}}
+          <details class="category-create"><summary>Add new category</summary>
+            <label>Name <input data-category-name maxlength="100" placeholder="New category name"></label>
+            <label>Parent category <select data-category-parent><option value="0">None</option>{{range .CategoryOptions}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select></label>
+            <button class="button secondary" type="button" data-create-category>Add new category</button>
+            <p class="error" data-category-error role="alert" hidden></p>
+          </details>
+          {{end}}
+        </div>
+      </details>
+      <details class="inspector-section" open><summary>Featured image</summary>
+        <div class="featured-picker">
+          <input type="hidden" name="featured_media" value="{{.Entry.FeaturedMedia}}">
+          {{with index .MediaByID .Entry.FeaturedMedia}}<img data-featured-preview src="{{.URL}}" alt="{{$.Entry.FeaturedAlt}}">{{else}}<img data-featured-preview alt="" hidden>{{end}}
+          <div class="featured-actions"><button type="button" class="button secondary" data-featured-choose>{{if index .MediaByID .Entry.FeaturedMedia}}Replace image{{else}}Set featured image{{end}}</button>
+            <button type="button" class="editor-action" data-featured-remove {{if not (index .MediaByID .Entry.FeaturedMedia)}}hidden{{end}}>Remove</button>
+          </div>
+          <label data-featured-alt {{if not (index .MediaByID .Entry.FeaturedMedia)}}hidden{{end}}>Alternative text <input name="featured_alt" value="{{.Entry.FeaturedAlt}}" maxlength="500"></label>
+          <noscript><p>Enable JavaScript to pick a featured image.</p></noscript>
+        </div>
+      </details>
+      <details class="inspector-section"><summary>Tags</summary><label><span class="sr-only">Tags</span><input name="tags" value="{{join .Entry.Tags}}" placeholder="Comma-separated tags"></label></details>
+      <details class="inspector-section"><summary>Discussion</summary><label class="check"><input type="checkbox" name="comments" value="1" {{if .Entry.Comments}}checked{{end}}> Allow comments</label></details>
+      {{if eq .Entry.Kind "page"}}<details class="inspector-section"><summary>Navigation</summary><label class="check"><input type="checkbox" name="menu" value="1" {{if .Entry.Menu}}checked{{end}}> Show in site navigation</label></details>{{end}}
+      {{if .Revisions}}<details class="inspector-section"><summary>Revisions</summary>
+        <label><span class="sr-only">Revision</span><select name="revision">{{range $i, $revision := .Revisions}}<option value="{{revisionNumber $i}}">{{$revision.Updated.Format "Jan 2, 2006 15:04 UTC"}} · {{$revision.Title}}</option>{{end}}</select></label>
+        <button class="button secondary" name="action" value="revision" type="submit" formnovalidate>Restore revision</button>
+      </details>{{end}}
+      {{if .Entry.ID}}<div class="document-trash"><button class="editor-action danger" type="submit" name="action" value="trash" formnovalidate>Move to trash</button></div>{{end}}
+    </aside>
+  </form>
+</main>
+<footer class="block-footer" hidden><button type="button" class="editor-action" data-source aria-pressed="false">Edit Markdown</button><span class="word-count"></span></footer>
+<template id="block-media">{{range .Media}}<option value="{{.URL}}" data-id="{{.ID}}">{{.Name}}</option>{{end}}</template>
+<dialog class="media-dialog" aria-labelledby="media-title">
+  <div class="media-dialog-heading"><h2 id="media-title">Media Library</h2><button type="button" class="editor-action" data-media-close aria-label="Close media library">×</button></div>
+  <div class="media-dialog-controls">
+    <label class="button secondary">Upload files <input class="sr-only" type="file" data-media-upload accept="image/jpeg,image/png,image/gif,image/webp" multiple></label>
+    <label><span class="sr-only">Search media</span><input type="search" data-media-search placeholder="Search images"></label>
+  </div>
+  <p class="error" data-media-error role="alert" hidden></p>
+  <div class="media-dialog-grid" aria-label="Available images"></div>
+  <footer class="media-dialog-footer"><span data-media-count role="status"></span><button type="button" class="button" data-media-confirm>Choose image</button></footer>
+</dialog>
+<script defer src="{{asset "media-picker.js"}}"></script>
+<script defer src="{{asset "editor.js"}}"></script>
+</body></html>
+{{end}}

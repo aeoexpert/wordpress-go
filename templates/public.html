@@ -1,0 +1,92 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{if .Title}}{{.Title}} · {{end}}{{.Settings.Title}}</title>
+  <link rel="stylesheet" href="{{asset "style.css"}}">
+  <link rel="alternate" type="application/rss+xml" title="{{.Settings.Title}}" href="/feed.xml">
+</head>{{end}}
+
+{{define "public"}}
+{{template "head" .}}
+<body class="public theme-{{.Settings.Theme}}">
+<header class="site-header">
+  <div class="site-bar">
+    <a class="site-name" href="/">{{.Settings.Title}}</a>
+    <nav aria-label="Main navigation">
+      <a href="/blog">Journal</a>
+      {{range .Menu}}<a href="{{.URL}}">{{.Title}}</a>{{end}}
+    </nav>
+    <form class="site-search" action="/blog" method="get" role="search">
+      <label class="sr-only" for="site-search">Search the site</label>
+      <input id="site-search" name="q" type="search" placeholder="Search" value="{{.Query}}">
+      <button type="submit">Search</button>
+    </form>
+  </div>
+</header>
+<main class="site-main">
+{{if eq .Page "blog"}}
+  <section class="hero {{if not .Title}}journal-hero{{end}}">
+    {{if .Title}}<h1>{{.Title}}</h1>{{else}}<h1>{{.Settings.Title}}</h1>{{end}}
+    {{if .Query}}<p>Results for “{{.Query}}”</p>{{else if .TermDescription}}<p>{{.TermDescription}}</p>{{else if and (not .Title) .Settings.Tagline}}<p>{{.Settings.Tagline}}</p>{{end}}
+  </section>
+  {{if and .Entries (not .Title)}}<h2 class="journal-heading">Latest posts</h2>{{end}}
+  <section class="story-grid" aria-label="Articles">
+  {{range $entry := .Entries}}
+    <article class="story-card">
+      {{with index $.MediaByID .FeaturedMedia}}<img class="story-image" src="{{.URL}}" alt="{{$entry.FeaturedAlt}}" loading="lazy">{{end}}
+      <p class="meta">{{if .Categories}}{{index .Categories 0}} <span>·</span> {{end}}<time datetime="{{.Published.Format "2006-01-02"}}">{{date .Published}}</time></p>
+      <h2><a href="{{.URL}}">{{.Title}}</a></h2>
+      {{with summary .}}<p>{{.}}</p>{{end}}
+      <a class="story-link" href="{{.URL}}" aria-label="Read {{.Title}}">Read article <span aria-hidden="true">↗</span></a>
+    </article>
+  {{else}}
+    <div class="empty public-empty">{{if .Query}}No articles match your search.{{else}}No articles have been published here yet.{{end}}</div>
+  {{end}}
+  </section>
+  {{template "pagination" .}}
+{{else if eq .Page "reader"}}
+  <article class="reader">
+    {{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
+    {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+    <header class="reader-heading">
+      {{if .Entry.Categories}}<div class="terms">{{range .Entry.Categories}}<a href="/category/{{or (index $.CategorySlugs (lower .)) (slug .)}}">{{.}}</a>{{end}}</div>{{end}}
+      <h1>{{.Entry.Title}}</h1>
+      {{with .Entry.Excerpt}}<p class="dek">{{.}}</p>{{end}}
+      {{if eq .Entry.Kind "post"}}<p class="meta">{{if .Byline}}{{.Byline}}{{end}}{{if not .Entry.Published.IsZero}}{{if .Byline}} <span>·</span> {{end}}{{date .Entry.Published}}{{end}}</p>{{end}}
+    </header>
+    {{with index .MediaByID .Entry.FeaturedMedia}}<img class="featured-cover" src="{{.URL}}" alt="{{$.Entry.FeaturedAlt}}">{{end}}
+    <div class="prose">{{body .Entry.Body}}</div>
+    {{if .Entry.Tags}}<div class="terms tags">{{range .Entry.Tags}}<a href="/tag/{{slug .}}">#{{.}}</a>{{end}}</div>{{end}}
+    {{if or .Comments (and .Settings.Comments .Entry.Comments)}}
+    <section class="comments" id="comments">
+      <h2>Comments</h2>
+      {{range .Comments}}<div class="comment"><strong>{{.Name}}</strong><time>{{date .Created}}</time><p>{{.Body}}</p></div>{{end}}
+      {{if and .Settings.Comments .Entry.Comments}}
+      <form class="stack" method="post" action="{{.Entry.URL}}/comments">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <label>Name <input name="name" autocomplete="name" required maxlength="100"></label>
+        <label>Comment <textarea name="body" rows="4" required maxlength="5000"></textarea></label>
+        <button class="button" type="submit">Submit comment</button>
+      </form>
+      {{end}}
+    </section>
+    {{end}}
+  </article>
+{{else}}
+  <section class="hero"><h1>{{.Title}}</h1><p><a href="/">Return home</a></p></section>
+{{end}}
+</main>
+<footer class="site-footer"><span>{{.Settings.Title}}</span><nav aria-label="Footer"><a href="/feed.xml">RSS</a><a href="/admin">Admin</a></nav></footer>
+</body></html>
+{{end}}
+
+{{define "pagination"}}
+{{if or .Newer .Older}}
+<nav class="pagination" aria-label="Pagination">
+  {{with .Newer}}<a class="button secondary" href="{{.}}">← Previous</a>{{end}}
+  {{with .Older}}<a class="button secondary" href="{{.}}">Next →</a>{{end}}
+</nav>
+{{end}}
+{{end}}
