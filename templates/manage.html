@@ -1,0 +1,152 @@
+{{define "library"}}
+<section class="panel upload-panel">
+  <span class="stat-icon"><span class="nav-icon i-media" aria-hidden="true"></span></span>
+  <form class="filter upload-form" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label>Image <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" required><small>JPEG, PNG, GIF, or WebP. Up to 10 MB.</small></label>
+    <button class="button" type="submit">Upload</button>
+  </form>
+</section>
+<div class="media-grid">
+{{range .Media}}
+  <article class="panel media-card">
+    <a href="{{.URL}}"><img src="{{.URL}}" alt="{{.Name}}" loading="lazy"></a>
+    <div><strong>{{.Name}}</strong><p class="muted">{{uploadMB .Size}}</p></div>
+    <label>Image snippet <input class="snippet" readonly value="![Image description]({{.URL}})"></label>
+    {{if $.CanManage}}<form method="post">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+      <button class="link-button danger" name="action" value="delete" type="submit">Delete image</button>
+    </form>{{end}}
+  </article>
+{{else}}<div class="panel empty-state">Uploaded images will appear here.</div>{{end}}
+</div>
+{{end}}
+
+{{define "moderation"}}
+<section class="panel">
+  {{range .Comments}}
+  <article class="moderation-item">
+    <div class="item-heading"><strong>{{.Name}}</strong> <span class="status status-{{.Status}}">{{.Status}}</span></div>
+    <p class="muted">{{date .Created}} · <a href="/admin/preview/{{.Entry}}">View content ↗</a></p>
+    <p class="comment-text">{{.Body}}</p>
+    <form class="filter" method="post">
+      <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+      {{if ne .Status "approved"}}<button class="button secondary" name="action" value="approved" type="submit">Approve</button>{{end}}
+      {{if ne .Status "pending"}}<button class="button secondary" name="action" value="pending" type="submit">Mark pending</button>{{end}}
+      {{if ne .Status "spam"}}<button class="button secondary" name="action" value="spam" type="submit">Mark spam</button>{{end}}
+      <button class="link-button danger" name="action" value="delete" type="submit">Delete</button>
+    </form>
+  </article>
+  {{else}}<div class="empty-state"><span class="stat-icon"><span class="nav-icon i-chat" aria-hidden="true"></span></span><p>No comments to moderate.</p></div>{{end}}
+</section>
+{{end}}
+
+{{define "settings"}}
+<form class="panel stack narrow" method="post">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label>Site title <input name="title" value="{{.Settings.Title}}" maxlength="120" required></label>
+  <label>Tagline <input name="tagline" value="{{.Settings.Tagline}}" maxlength="300"></label>
+  <label>Public site URL <input name="url" type="url" value="{{.Settings.URL}}" placeholder="https://example.com"><small>Used in RSS, the sitemap, and exports.</small></label>
+  <label>Homepage <select name="home">
+    <option value="0">Latest posts</option>
+    {{range .Entries}}<option value="{{.ID}}" {{if eq .ID $.Settings.Home}}selected{{end}}>{{.Title}}</option>{{end}}
+  </select></label>
+  <label>Theme <select name="theme">
+    <option value="linen" {{if eq .Settings.Theme "linen"}}selected{{end}}>Linen</option>
+    <option value="ink" {{if eq .Settings.Theme "ink"}}selected{{end}}>Ink</option>
+    <option value="garden" {{if eq .Settings.Theme "garden"}}selected{{end}}>Garden</option>
+  </select></label>
+  <label class="check"><input type="checkbox" name="comments" value="1" {{if .Settings.Comments}}checked{{end}}> Accept comments on the site</label>
+  <button class="button" type="submit">Save settings</button>
+</form>
+{{end}}
+
+{{define "users"}}
+<section class="panel">
+  <h2>Team members</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Name</th><th scope="col">Username</th><th scope="col">Role</th></tr></thead>
+    <tbody>{{range .Users}}
+      <tr><td>{{.Name}}</td><td>{{.Username}}</td><td>
+        {{if eq .ID $.User.ID}}{{.Role}}
+        {{else}}<form class="filter" method="post">
+          <input type="hidden" name="csrf" value="{{$.CSRF}}"><input type="hidden" name="id" value="{{.ID}}">
+          <label><span class="sr-only">Role for {{.Name}}</span>{{template "roles" .Role}}</label>
+          <button class="button secondary" type="submit">Update</button>
+        </form>{{end}}
+      </td></tr>
+    {{end}}</tbody>
+  </table></div>
+</section>
+<form class="panel stack narrow spaced" method="post">
+  <h2>Add a user</h2>
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label>Name <input name="name" maxlength="100" required></label>
+  <label>Username <input name="username" minlength="3" maxlength="40" autocomplete="off" required></label>
+  <label>Temporary password <input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+  <label>Role {{template "roles" "author"}}</label>
+  <button class="button" type="submit">Add user</button>
+</form>
+{{end}}
+
+{{define "roles"}}
+<select name="role">
+  <option value="author" {{if eq . "author"}}selected{{end}}>Author</option>
+  <option value="editor" {{if eq . "editor"}}selected{{end}}>Editor</option>
+  <option value="admin" {{if eq . "admin"}}selected{{end}}>Administrator</option>
+</select>
+{{end}}
+
+{{define "profile"}}
+<form class="panel stack narrow" method="post">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <label>Display name <input name="name" value="{{.User.Name}}" maxlength="100" autocomplete="name" required></label>
+  <h2>Change password</h2>
+  <label>Current password <input name="current" type="password" autocomplete="current-password"></label>
+  <label>New password <input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password"><small>Use at least 12 characters.</small></label>
+  <button class="button" type="submit">Save profile</button>
+</form>
+{{end}}
+
+{{define "tools"}}
+<div class="tool-grid">
+  <form class="panel stack" method="post" enctype="multipart/form-data">
+    <h2>Import from WordPress</h2>
+    <p>Import posts, pages, categories, and tags from a WordPress WXR export. Imported articles use text from the original content.</p>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label>WordPress XML file <input type="file" name="file" accept=".xml,application/xml,text/xml" required></label>
+    <label class="check"><input type="checkbox" name="keep_status" value="1"> Keep published and scheduled statuses where possible</label>
+    <button class="button" type="submit">Import content</button>
+  </form>
+  <section class="panel stack">
+    <h2>Export content</h2>
+    <p>Download posts and pages as a WordPress WXR file.</p>
+    <a class="button secondary" href="/admin/export">Download XML</a>
+  </section>
+</div>
+{{end}}
+{{define "category-management"}}
+<div class="category-management">
+  <form class="panel stack" method="post" action="/admin/categories">
+    <h2>{{if .CategoryForm.ID}}Edit category{{else}}Add new category{{end}}</h2>
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input type="hidden" name="id" value="{{.CategoryForm.ID}}">
+    <label>Name <input name="name" value="{{.CategoryForm.Name}}" maxlength="100" required></label>
+    <label>Slug <input name="slug" value="{{.CategoryForm.Slug}}" placeholder="Generated from name"></label>
+    <label>Parent category <select name="parent"><option value="0">None</option>
+      {{range .CategoryOptions}}{{if ne .ID $.CategoryForm.ID}}<option value="{{.ID}}" {{if eq .ID $.CategoryForm.Parent}}selected{{end}}>{{.Label}}</option>{{end}}{{end}}
+    </select></label>
+    <label>Description <textarea name="description" rows="4" maxlength="1000">{{.CategoryForm.Description}}</textarea></label>
+    <button class="button" type="submit">{{if .CategoryForm.ID}}Save category{{else}}Add new category{{end}}</button>
+    {{if .CategoryForm.ID}}<a href="/admin/categories">Cancel editing</a>{{end}}
+  </form>
+  <section class="panel">
+    <h2>All categories</h2>
+    {{if .CategoryOptions}}<div class="table-wrap"><table>
+      <thead><tr><th scope="col">Name</th><th scope="col">Slug</th><th scope="col">Description</th></tr></thead>
+      <tbody>{{range .CategoryOptions}}<tr><td><a href="/admin/categories?edit={{.ID}}">{{.Label}}</a></td><td><a href="/category/{{.Slug}}">{{.Slug}}</a></td><td>{{.Description}}</td></tr>{{end}}</tbody>
+    </table></div>{{else}}<p class="empty">Create a category to organize your posts.</p>{{end}}
+  </section>
+</div>
+{{end}}
+

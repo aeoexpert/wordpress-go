@@ -1,0 +1,36 @@
+{{define "auth"}}
+{{template "head" .}}
+<body class="auth">
+<main class="auth-shell">
+  <div class="auth-brand">
+    <a class="wordmark" href="/"><span class="mark" aria-hidden="true">W</span> WordPress Go</a>
+    <div class="auth-art" aria-hidden="true"><span></span><span></span><span></span></div>
+    {{if and (eq .Page "login") (ne .Settings.Title "WordPress Go")}}<p>{{.Settings.Title}}</p>{{end}}
+  </div>
+  <div class="auth-panel">
+  <h1>{{.Title}}</h1>
+  {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+  {{if eq .Page "setup"}}
+  <p class="muted">Give your site a name and create the first administrator account.</p>
+  <form method="post" action="/setup" class="stack">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label>Site name <input name="title" maxlength="120" required autofocus></label>
+    <label>Tagline <input name="tagline" maxlength="300" placeholder="Optional"></label>
+    <label>Username <input name="username" minlength="3" maxlength="40" autocomplete="username" required></label>
+    <label>Password <input name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required><small>Use at least 12 characters.</small></label>
+    {{if .NeedSetupKey}}<label>Setup key <input name="setup_key" type="password" required></label>{{end}}
+    <button class="button" type="submit">Create site</button>
+  </form>
+  {{else}}
+  <form method="post" action="/login" class="stack">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label>Username <input name="username" autocomplete="username" required autofocus></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="button" type="submit">Sign in</button>
+  </form>
+  <a class="back" href="/">← Back to the site</a>
+  {{end}}
+  </div>
+</main>
+</body></html>
+{{end}}

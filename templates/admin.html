@@ -1,0 +1,114 @@
+{{define "admin"}}
+{{if and (eq .Page "admin-editor") (ne .Entry.Status "trash")}}
+{{template "block-editor" .}}
+{{else}}
+{{template "head" .}}
+<body class="admin {{if eq .Page "admin-editor"}}admin-editing{{end}}">
+<div class="workspace">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <a class="wordmark" href="/admin"><span class="mark" aria-hidden="true">W</span> <span>WordPress Go</span></a>
+      <button type="button" class="menu-toggle" aria-controls="admin-navigation admin-account" aria-expanded="false" hidden>Menu</button>
+    </div>
+    <nav id="admin-navigation" class="admin-nav" aria-label="Administration">
+      <a href="/admin" {{if eq .Section "dashboard"}}aria-current="page"{{end}}><span class="nav-icon i-grid" aria-hidden="true"></span>Dashboard</a>
+      <a href="/admin/content/post" {{if eq .Section "post"}}aria-current="page"{{end}}><span class="nav-icon i-post" aria-hidden="true"></span>Posts</a>
+      {{if .CanManage}}<a class="nav-subitem" href="/admin/categories" {{if eq .Section "categories"}}aria-current="page"{{end}}>Categories</a>{{end}}
+      {{if .CanManage}}<a href="/admin/content/page" {{if eq .Section "page"}}aria-current="page"{{end}}><span class="nav-icon i-page" aria-hidden="true"></span>Pages</a>{{end}}
+      <a href="/admin/media" {{if eq .Section "media"}}aria-current="page"{{end}}><span class="nav-icon i-media" aria-hidden="true"></span>Media</a>
+      {{if .CanManage}}<a href="/admin/comments" {{if eq .Section "comments"}}aria-current="page"{{end}}><span class="nav-icon i-chat" aria-hidden="true"></span>Comments</a>{{end}}
+      {{if eq .User.Role "admin"}}
+      <a class="nav-divider" href="/admin/users" {{if eq .Section "users"}}aria-current="page"{{end}}><span class="nav-icon i-user" aria-hidden="true"></span>Users</a>
+      <a href="/admin/settings" {{if eq .Section "settings"}}aria-current="page"{{end}}><span class="nav-icon i-settings" aria-hidden="true"></span>Settings</a>
+      <a href="/admin/tools" {{if eq .Section "tools"}}aria-current="page"{{end}}><span class="nav-icon i-transfer" aria-hidden="true">⇄</span>Import / Export</a>
+      {{end}}
+    </nav>
+    <div id="admin-account" class="account">
+      <a href="/admin/profile" {{if eq .Section "profile"}}aria-current="page"{{end}}><span class="avatar" aria-hidden="true">{{initial .User.Name}}</span><span class="account-info">{{.User.Name}} <small>{{.User.Role}}</small></span></a>
+      <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="link-button">Sign out</button></form>
+    </div>
+  </aside>
+  <main class="admin-main">
+    <div class="admin-top">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/admin">{{.Settings.Title}}</a>
+        {{if and (eq .Page "admin-editor") (eq .Section "post")}}<span aria-hidden="true">/</span><a href="/admin/content/post">Posts</a>{{end}}
+        {{if and (eq .Page "admin-editor") (eq .Section "page")}}<span aria-hidden="true">/</span><a href="/admin/content/page">Pages</a>{{end}}
+        <span aria-hidden="true">/</span><span aria-current="page">{{.Title}}</span>
+      </nav>
+      <a class="view-site" href="/">View site <span aria-hidden="true">↗</span></a>
+    </div>
+    <header class="page-heading">
+      <div class="heading-title"><h1>{{.Title}}</h1>
+        {{if and (eq .Page "admin-editor") .Entry.ID}}<span class="status status-{{visibleStatus .Entry}}">{{visibleStatus .Entry}}</span>{{end}}
+      </div>
+      <div class="heading-actions">
+        {{if eq .Page "admin-dashboard"}}<a class="button" href="/admin/content/post/new"><span aria-hidden="true">+</span> New post</a>{{end}}
+        {{if eq .Page "admin-content"}}<a class="button" href="/admin/content/{{.Section}}/new"><span aria-hidden="true">+</span> New {{.Section}}</a>{{end}}
+      </div>
+    </header>
+    {{with .Notice}}<p class="notice" role="status">{{.}}</p>{{end}}
+    {{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+    {{if eq .Page "admin-dashboard"}}
+      <div class="stats">
+        <a href="/admin/content/post"><span class="stat-icon"><span class="nav-icon i-post" aria-hidden="true"></span></span><span class="stat-name">Posts</span><strong>{{.PostCount}}</strong></a>
+        {{if .CanManage}}<a href="/admin/content/page"><span class="stat-icon"><span class="nav-icon i-page" aria-hidden="true"></span></span><span class="stat-name">Pages</span><strong>{{.PageCount}}</strong></a>{{end}}
+        <a href="/admin/media"><span class="stat-icon"><span class="nav-icon i-media" aria-hidden="true"></span></span><span class="stat-name">Media</span><strong>{{.MediaCount}}</strong></a>
+        {{if .CanManage}}<a href="/admin/comments"><span class="stat-icon"><span class="nav-icon i-chat" aria-hidden="true"></span></span><span class="stat-name">Pending comments</span><strong>{{.PendingCount}}</strong></a>{{end}}
+      </div>
+      <section class="panel">
+        <h2>Recent activity</h2>
+        {{if .Entries}}{{template "entry-table" .}}{{else}}<div class="empty-state"><span class="stat-icon"><span class="nav-icon i-post" aria-hidden="true"></span></span><p>Your recent posts and pages will appear here.</p><a href="/admin/content/post/new">Write your first post <span aria-hidden="true">→</span></a></div>{{end}}
+      </section>
+    {{else if eq .Page "admin-content"}}
+      <section class="panel">
+        <form class="filter" method="get">
+          <label><span class="sr-only">Search content</span><input type="search" name="q" placeholder="Search {{.Section}}s" value="{{.Query}}"></label>
+          <label><span class="sr-only">Status</span><select name="status">
+            <option value="">All active</option>
+            <option value="draft" {{if eq .Filter "draft"}}selected{{end}}>Draft</option>
+            <option value="published" {{if eq .Filter "published"}}selected{{end}}>Published</option>
+            <option value="scheduled" {{if eq .Filter "scheduled"}}selected{{end}}>Scheduled</option>
+            <option value="trash" {{if eq .Filter "trash"}}selected{{end}}>Trash</option>
+          </select></label>
+          <button class="button secondary" type="submit">Filter</button>
+        </form>
+        {{template "entry-table" .}}
+        {{template "pagination" .}}
+      </section>
+    {{else if eq .Page "admin-editor"}}{{template "editor" .}}
+    {{else if eq .Page "admin-media"}}{{template "library" .}}
+    {{else if eq .Page "admin-comments"}}{{template "moderation" .}}
+    {{else if eq .Page "admin-settings"}}{{template "settings" .}}
+    {{else if eq .Page "admin-categories"}}{{template "category-management" .}}
+    {{else if eq .Page "admin-users"}}{{template "users" .}}
+    {{else if eq .Page "admin-profile"}}{{template "profile" .}}
+    {{else if eq .Page "admin-tools"}}{{template "tools" .}}
+    {{end}}
+  </main>
+</div>
+<script defer src="{{asset "admin.js"}}"></script>
+</body></html>
+{{end}}
+{{end}}
+
+{{define "entry-table"}}
+{{if .Entries}}
+<div class="table-wrap">
+<table>
+  <thead><tr><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Last updated</th></tr></thead>
+  <tbody>{{range .Entries}}
+    <tr><td><a class="table-title" href="/admin/content/{{.Kind}}/{{.ID}}"><span class="nav-icon i-{{.Kind}}" aria-hidden="true"></span>{{.Title}}</a></td><td><span class="status status-{{visibleStatus .}}">{{visibleStatus .}}</span></td><td>{{date .Updated}}</td></tr>
+  {{end}}</tbody>
+</table>
+</div>
+{{else}}<p class="empty">No content matches this view.</p>{{end}}
+{{end}}
+
+{{define "editor"}}
+<section class="panel stack">
+  <h2>{{.Entry.Title}}</h2>
+  <p>This {{.Entry.Kind}} is in the trash.</p>
+  <form method="post"><input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="version" value="{{version .Entry.Updated}}"><button class="button" type="submit" name="action" value="untrash">Restore from trash</button></form>
+</section>
+{{end}}
